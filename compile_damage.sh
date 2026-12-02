@@ -9,6 +9,8 @@ set -e  # Exit on error
 # never on the exit code.
 _ktp_build_exit() {
     local rc=$?
+    # Private per-run dir: a fixed /tmp path let two builds wipe each other's stamp.
+    if [ -n "${TEMP_BUILD:-}" ]; then rm -rf "$TEMP_BUILD"; fi
     if [ "$rc" -ne 0 ]; then
         echo ""
         echo "========================================"
@@ -61,9 +63,6 @@ STAGE_DIR="${KTP_STAGING_DIR:-/mnt/n/Nein_/KTP Git Projects/KTP DoD Server/serve
 # 2026-08-10. Every stage call site already tests -d, so a sentinel disables it.
 [ -n "${KTP_NO_STAGE:-}" ] && STAGE_DIR="(staging disabled by KTP_NO_STAGE)"
 
-
-TEMP_BUILD="/tmp/ktpbuild_grenade"
-
 # ============================================
 # Validation
 # ============================================
@@ -90,9 +89,7 @@ echo "       Compiler: $KTPAMXX_BUILD/amxxpc"
 echo "       Includes: $KTPAMXX_INCLUDES"
 echo
 
-# Create temp build directory
-rm -rf "$TEMP_BUILD"
-mkdir -p "$TEMP_BUILD"
+TEMP_BUILD="$(mktemp -d "${TMPDIR:-/tmp}/ktpbuild-damage.XXXXXX")"
 
 # Copy compiler and libraries
 cp "$KTPAMXX_BUILD/amxxpc" "$TEMP_BUILD/"

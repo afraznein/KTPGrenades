@@ -40,4 +40,4 @@ jobs:
         run: pip install --quiet pytest
 
       - name: Run config-parse tests
-        run: pytest tests/config_parse/ -v
+        run: pytest tests/ -v
