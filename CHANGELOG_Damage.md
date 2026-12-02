@@ -6,17 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [1.0.6] - 2026-12-02
-
-### Changed
-- **`ktp_grenade_dmg_reduce` is live.** A `hook_cvar_change` callback re-runs
-  `cache_reduction()`, so an rcon change applies at once. The damage path still
-  reads only the cached value. Before, a change waited silently for the next map.
-
-### Build
-- `compile_damage.sh` builds in a private `mktemp -d` directory, removed on exit,
-  instead of `/tmp/ktpbuild_grenade`, which `compile_loadout.sh` shared and wiped.
-
 ## [Unreleased]
 
 ### Documentation
@@ -36,6 +25,17 @@ Doc-only pass; no plugin logic changed.
   KTP plugin that ships a licence is GPL-3, and these plugins build against
   GPL-3 KTPAMXX headers, which GPL-2-only terms sit awkwardly against. `LICENSE`
   (GPL-3.0) added and the README now links it.
+
+## [1.0.6] - 2026-12-02
+
+### Changed
+- **`ktp_grenade_dmg_reduce` is live.** A `hook_cvar_change` callback re-runs
+  `cache_reduction()`, so an rcon change applies at once. The damage path still
+  reads only the cached value. Before, a change waited silently for the next map.
+
+### Build
+- `compile_damage.sh` builds in a private `mktemp -d` directory, removed on exit,
+  instead of `/tmp/ktpbuild_grenade`, which `compile_loadout.sh` shared and wiped.
 
 ## [1.0.5 docs note] - 2026-07-08
 

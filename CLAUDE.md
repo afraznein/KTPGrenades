@@ -31,7 +31,7 @@ wsl bash -c "cd '/mnt/n/Nein_/KTP Git Projects/KTPGrenades' && bash compile_dama
 Both scripts:
 1. Compile using KTPAMXX compiler
 2. Output to `compiled/` directory
-3. Auto-stage to `N:\Nein_\KTP Git Projects\KTP DoD Server\serverfiles\dod\addons\ktpamx\plugins\`
+3. Auto-stage to `N:\Nein_\KTP Git Projects\KTP DoD Server\serverfiles\dod\addons\ktpamx\plugins\` (set `KTP_NO_STAGE=1` to skip; `KTP_STAGING_DIR` overrides the path)
 
 ---
 
@@ -43,11 +43,12 @@ KTPGrenades/
   KTPGrenadeDamage.sma       # Damage plugin source
   compile_loadout.sh         # Loadout compile script
   compile_damage.sh          # Damage compile script
-  compiled/                  # Compiled .amxx output
+  compiled/                  # Compiled .amxx output (gitignored)
   data/
     grenade_loadout.ini      # Sample loadout config
   tests/
     config_parse/            # pytest schema guard for grenade_loadout.ini
+    compile_script/          # pytest guard for the compile scripts' temp build dir
   .github/workflows/         # Tier 1 smoke + config-parse CI
   CHANGELOG_Loadout.md       # Loadout version history
   CHANGELOG_Damage.md        # Damage version history
@@ -91,7 +92,7 @@ marksman = 1
 | `ktp_grenade_loadout_debug` | 0 | Verbose per-spawn logging. Off in production — disk I/O on the game thread |
 
 ### Dependencies
-- KTPAMXX **2.7.29+** with DODX module (`dodx_set_grenade_ammo`, `dodx_give_grenade`) and the `dod_client_spawn` forward. The 2.7.29 floor does not fail loudly: older DODX writes `m_rgAmmoLast` and suppresses the DLL's own `AmmoX`, so the grenade HUD count stops moving (1.0.12 removed the manual `dodx_send_ammox` that covered for that). Behaviour on an older module is **undefined, not merely degraded** — 2.7.27 also addresses `m_rgAmmo` one int low, so its ammo writes miss the right slot regardless. **Stage the module before this plugin.**
+- KTPAMXX **2.7.29+** with DODX module (`dodx_set_grenade_ammo`, `dodx_give_grenade`) and the `dod_client_spawn` forward. `dod_grenade_entity_tracked` (DODX 2.7.33) is optional: without it, a grenade thrown inside the spawn delay is not subtracted. The 2.7.29 floor does not fail loudly: older DODX writes `m_rgAmmoLast` and suppresses the DLL's own `AmmoX`, so the grenade HUD count stops moving (1.0.12 removed the manual `dodx_send_ammox` that covered for that). Behaviour on an older module is **undefined, not merely degraded** — 2.7.27 also addresses `m_rgAmmo` one int low, so its ammo writes miss the right slot regardless. **Stage the module before this plugin.**
 - `ktp_version_reporter.inc` from the KTPAMXX include tree. Both plugins include it, so the long-stated floor is understated — an include tree without that file fails to compile. Exact minimum release unconfirmed.
 
 ---
@@ -156,13 +157,11 @@ marksman = 1
 
 ## Server Deployment
 
-Deploy compiled plugins to production servers using Python/Paramiko.
-
-**Remote Paths:**
-- `~/dod-{port}/serverfiles/dod/addons/ktpamx/plugins/KTPGrenadeLoadout.amxx`
-- `~/dod-{port}/serverfiles/dod/addons/ktpamx/plugins/KTPGrenadeDamage.amxx`
-
-See `N:\Nein_\KTP Git Projects\CLAUDE.md` for paramiko SSH documentation.
+A new build is staged as `<plugin>.amxx.new` in each instance's plugins dir
+(`~/dod-{port}/serverfiles/dod/addons/ktpamx/plugins/`) and swaps in at the nightly restart —
+the only activation path; extension mode never reloads plugins on map change. Stage a wave with
+`KTPInfrastructure/scripts/stage-wave.py`, never by writing the `.amxx` directly. Live build
+md5s are recorded outside this repo, not here.
 
 ---
 
@@ -171,9 +170,9 @@ See `N:\Nein_\KTP Git Projects\CLAUDE.md` for paramiko SSH documentation.
 ### KTPGrenadeLoadout
 1. `KTPGrenadeLoadout.sma` - Update version header and `PLUGIN_VERSION`
 2. `CHANGELOG_Loadout.md` - Add new version entry
-3. `README.md` - Update version in Loadout section
+3. `README.md` - Update the Loadout row of the Plugins table
 
 ### KTPGrenadeDamage
 1. `KTPGrenadeDamage.sma` - Update `#define PLUGIN_VERSION`
 2. `CHANGELOG_Damage.md` - Add new version entry
-3. `README.md` - Update version in Damage section
+3. `README.md` - Update the Damage row of the Plugins table
