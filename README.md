@@ -8,8 +8,8 @@ Grenade-related plugins for Day of Defeat servers running KTPAMXX.
 
 | Plugin | Version | Description |
 |--------|---------|-------------|
-| **KTPGrenadeLoadout** | 1.0.12 | Per-class grenade loadout configuration via INI file |
-| **KTPGrenadeDamage** | 1.0.5 | Grenade damage reduction by configurable percentage |
+| **KTPGrenadeLoadout** | 1.0.13 | Per-class grenade loadout configuration via INI file |
+| **KTPGrenadeDamage** | 1.0.6 | Grenade damage reduction by configurable percentage |
 
 ---
 
@@ -20,6 +20,9 @@ Grenade-related plugins for Day of Defeat servers running KTPAMXX.
   - `dodx_give_grenade()`
   - `dod_damage_pre` forward (Damage plugin)
   - `dod_client_spawn` forward (Loadout plugin — its entire entry point)
+  - `dod_grenade_entity_tracked` forward (Loadout 1.0.13+, DODX 2.7.33) — counts
+    grenades thrown inside the spawn delay. On a DODX without it the plugin still
+    loads; a throw in that window is simply not subtracted, as before 1.0.13.
 
   **2.7.29 is the Loadout floor since 1.0.12, and it does not fail loudly.**
   Older DODX writes `m_rgAmmoLast` alongside `m_rgAmmo`, which suppresses the
@@ -47,7 +50,7 @@ Customize grenade counts per class via INI configuration file.
 - **Per-class customization** - Different counts for each DoD class
 - **All factions supported** - US, German, and British classes
 - **Classes without grenades** - Give grenades to snipers, MGs, etc.
-- **Spawn-time application** - Grenades set on spawn with delay
+- **Spawn-time application** - Grenades set on spawn with a 0.5 s delay. A grenade of the player's own type thrown inside that delay is subtracted, so a class cut from 2 to 1 gets one throw, not two
 - **HUD sync** - Client ammo display updates correctly
 
 ### Installation
@@ -126,7 +129,7 @@ Reduces grenade damage by a configurable percentage.
 | CVAR | Default | Description |
 |------|---------|-------------|
 | `ktp_grenade_dmg` | 1 | Enable/disable damage reduction (0 = disabled) |
-| `ktp_grenade_dmg_reduce` | 50 | Reduction percentage (0-100). 50 = 50% less damage. **Cached at map load** — an rcon change takes effect at the next map change, silently until then. (`ktp_grenade_dmg` is read live.) |
+| `ktp_grenade_dmg_reduce` | 50 | Reduction percentage (0-100). 50 = 50% less damage. Cached, and re-cached by a cvar-change hook (1.0.6+), so an rcon change takes effect at once while the damage path still reads no cvar. (`ktp_grenade_dmg` is read live.) |
 
 ### How It Works
 

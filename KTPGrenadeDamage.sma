@@ -18,7 +18,7 @@
 #include <ktp_version_reporter>
 
 #define PLUGIN_NAME    "KTP Grenade Damage"
-#define PLUGIN_VERSION "1.0.5"
+#define PLUGIN_VERSION "1.0.6"
 #define PLUGIN_AUTHOR  "Nein_"
 
 // Cvar pointers
@@ -50,6 +50,12 @@ public plugin_cfg()
 {
 	// Cache reduction value after cvars are loaded from config
 	cache_reduction();
+	hook_cvar_change(g_pCvarReduction, "on_reduction_changed");
+}
+
+public on_reduction_changed(pcvar, const old_value[], const new_value[])
+{
+	cache_reduction();
 }
 
 stock cache_reduction()
@@ -77,8 +83,7 @@ public dod_damage_pre(attacker, victim, damage, wpnindex, hitplace, TA)
 	if (!is_grenade_weapon(wpnindex))
 		return damage;
 
-	// Use cached reduction value (updated at plugin_cfg, avoidscvar read per damage event)
-	// RCON changes require map change to take effect — acceptable for a rarely-changed setting
+	// Cached at plugin_cfg and re-cached by a cvar-change hook, so no cvar read per damage event
 	new Float:multiplier = (100.0 - g_fCachedReduction) / 100.0;
 	new Float:newDamage = float(damage) * multiplier;
 
