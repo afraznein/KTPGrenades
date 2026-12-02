@@ -1,9 +1,9 @@
-/* KTP Grenade Loadout v1.0.12
+/* KTP Grenade Loadout v1.0.13
  * Customizable grenade loadouts per class via INI config
  *
  * AUTHOR: Nein_
- * VERSION: 1.0.12
- * DATE: 2026-08-15
+ * VERSION: 1.0.13
+ * DATE: 2026-12-02
  *
  * ========== FEATURES ==========
  * - Configure grenade counts per class via INI file
@@ -40,6 +40,15 @@
  *   ...
  *
  * ========== CHANGELOG ==========
+ *
+ * v1.0.13 (2026-12-02) - Spawn-window throws, single config load
+ *   * FIXED: a grenade thrown before the delayed loadout task ran was topped back
+ *     up, so a class cut from 2 to 1 still got 2 throws. Own-type throws seen by
+ *     dod_grenade_entity_tracked while the player is queued are subtracted.
+ *   * FIXED: dodx_give_grenade returning 2 (already holds one, benign) was logged
+ *     as a failure.
+ *   * CHANGED: the ini is parsed once per map, in plugin_cfg (was also parsed in
+ *     plugin_init, so every config warning was logged twice).
  *
  * v1.0.12 (2026-08-15) - Drop the manual AmmoX; the DLL emits its own
  *   * FIXED: the manual AmmoX was only ever needed because DODX wrote
@@ -125,7 +134,7 @@
 #include <ktp_version_reporter>
 
 #define PLUGIN_NAME    "KTP Grenade Loadout"
-#define PLUGIN_VERSION "1.0.12"
+#define PLUGIN_VERSION "1.0.13"
 #define PLUGIN_AUTHOR  "Nein_"
 
 // Task IDs
@@ -182,6 +191,7 @@ new g_pcvarDebug;
 // Batched spawn processing - queue of players needing grenade setup
 new g_iPendingSpawns[33];  // Player IDs waiting for grenade setup
 new g_iPendingCount = 0;   // Number of players in queue
+new g_iThrownSinceSpawn[33];  // own-type grenades thrown while queued
 new bool:g_bTaskScheduled = false;  // Is batch task already scheduled?
 new bool:g_bDebug = false;  // Cached debug flag
 
@@ -199,15 +209,11 @@ public plugin_init() {
     get_configsdir(g_szConfigPath, charsmax(g_szConfigPath));
     format(g_szConfigPath, charsmax(g_szConfigPath), "%s/grenade_loadout.ini", g_szConfigPath);
 
-    // Load config
-    load_config();
-
     // Note: dod_client_spawn forward is automatically available from DODX
     // No need to register anything - just implement the public function
 }
 
 public plugin_cfg() {
-    // Reload config after server.cfg runs (in case of late changes)
     load_config();
 }
 
@@ -226,6 +232,8 @@ public dod_client_spawn(id) {
     if (!is_user_alive(id))
         return;
 
+    g_iThrownSinceSpawn[id] = 0;
+
     // Add to pending queue (avoid duplicates)
     for (new i = 0; i < g_iPendingCount; i++) {
         if (g_iPendingSpawns[i] == id)
@@ -240,6 +248,20 @@ public dod_client_spawn(id) {
     if (!g_bTaskScheduled) {
         g_bTaskScheduled = true;
         set_task(SPAWN_DELAY, "task_process_spawns", TASK_BATCH_SPAWN);
+    }
+}
+
+// A throw inside the spawn delay would otherwise be refunded by the absolute ammo set.
+public dod_grenade_entity_tracked(owner, entindex, serial, Float:pos[3], wpnid, Float:gametime) {
+    if (owner < 1 || owner > 32)
+        return;
+
+    for (new i = 0; i < g_iPendingCount; i++) {
+        if (g_iPendingSpawns[i] == owner) {
+            if (wpnid == player_grenade_type(owner))
+                g_iThrownSinceSpawn[owner]++;
+            return;
+        }
     }
 }
 
@@ -276,23 +298,17 @@ set_player_grenades(id) {
     if (class < 1 || class > 25)
         return false;
 
-    new grenadeCount = g_iGrenadeCount[class];
+    new configured = g_iGrenadeCount[class];
 
     // -1 means don't modify (use game default)
-    if (grenadeCount < 0)
+    if (configured < 0)
         return false;
 
-    new team = get_user_team(id);
+    new grenadeType = player_grenade_type(id);
 
-    // Determine which grenade type based on team
-    new grenadeType;
-    if (team == AXIS) {
-        grenadeType = DODW_STICKGRENADE;
-    } else if (class >= 21 && class <= 25) {
-        grenadeType = DODW_MILLS_BOMB;
-    } else {
-        grenadeType = DODW_HANDGRENADE;
-    }
+    new grenadeCount = configured - g_iThrownSinceSpawn[id];
+    if (grenadeCount < 0)
+        grenadeCount = 0;
 
     // Get current count to check if we need to give weapon
     new currentCount = dodx_get_grenade_ammo(id, grenadeType);
@@ -301,11 +317,12 @@ set_player_grenades(id) {
     // 2.7.29 changed the getter's failure return from 0 to -1, and an
     // unreadable count must still take the give path rather than skip it.
     if (currentCount <= 0 && grenadeCount > 0) {
-        // 0 = entity create/spawn failed or player died; -1 = pickup refused,
-        // entity removed. Either way the ammo write below may land on a player
-        // with no grenade weapon slot — log it, don't fail silently.
+        // 1 = picked up; 2 = refused but already holds one (benign, the getter
+        // could not read the slot). 0 = entity create/spawn failed or player
+        // died; -1 = pickup refused, entity removed. Either failure means the
+        // ammo write below may land on a player with no grenade weapon slot.
         new giveResult = dodx_give_grenade(id, grenadeType);
-        if (giveResult != 1) {
+        if (giveResult != 1 && giveResult != 2) {
             log_amx("[KTPGrenadeLoadout] dodx_give_grenade failed (ret=%d) player=%d class=%d type=%d",
                 giveResult, id, class, grenadeType);
         }
@@ -325,11 +342,22 @@ set_player_grenades(id) {
 
     // Debug logging (expensive - only when explicitly enabled)
     if (g_bDebug) {
-        log_amx("[KTPGrenadeLoadout] Player %d: class=%d config=%d before=%d",
-            id, class, grenadeCount, currentCount);
+        log_amx("[KTPGrenadeLoadout] Player %d: class=%d config=%d thrown=%d before=%d",
+            id, class, configured, g_iThrownSinceSpawn[id], currentCount);
     }
 
     return true;
+}
+
+player_grenade_type(id) {
+    if (get_user_team(id) == AXIS)
+        return DODW_STICKGRENADE;
+
+    new class = dod_get_user_class(id);
+    if (class >= 21 && class <= 25)
+        return DODW_MILLS_BOMB;
+
+    return DODW_HANDGRENADE;
 }
 
 load_config() {

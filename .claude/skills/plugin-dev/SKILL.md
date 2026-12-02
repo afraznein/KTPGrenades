@@ -76,7 +76,10 @@ a documented meaning, and don't harden a check around it.
   unambiguous — and therefore the strongest argument *against* reading `-1` as
   benign. Widening or removing that gate destroys the evidentiary value of the log
   without touching a line of logging code. If you rework the give path, keep the
-  gate or say plainly what replaced it.
+  gate or say plainly what replaced it. The one way past the gate is a `2`
+  (the getter returned -1 but the native's own pre-read found a held slot); since
+  1.0.13 that is treated as success and not logged, so it never mixes into the
+  `-1` corpus.
 - **`dodx.ini`'s `pdata_offset` is excluded as a cause — don't re-test it.** The
   give native reads no pdata offsets; only `dodx_strip_grenade` does. The
   hypothesis also has a live counter-example: a host carrying an explicit offset
