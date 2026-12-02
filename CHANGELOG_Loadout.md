@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.0.13] - 2026-12-02
+
+### Fixed
+- **A grenade thrown inside the 0.5 s spawn delay was refunded.** The delayed task
+  sets an absolute count, so a class cut from 2 to 1 that threw at once still had
+  1 left and got two throws that life. Grenades of the player's own type seen by
+  `dod_grenade_entity_tracked` while the player is queued are now subtracted from
+  the configured count (floored at 0). The delay itself is unchanged: it was never
+  measured, and it is what makes the loadout stick.
+- **`dodx_give_grenade` returning `2` was logged as a failure.** `2` means the
+  pickup was refused because the player already holds one, which is benign
+  (DODX added it after 1.0.12). It is now treated as success; `0` and `-1` still log.
+
+### Changed
+- **The ini is parsed once per map, in `plugin_cfg`.** It was also parsed in
+  `plugin_init`, so every "Unknown class" / "Invalid count" line and the "Loaded N"
+  line appeared twice. No server config touches the ini, so the second parse bought
+  nothing.
+
+### Build
+- `compile_loadout.sh` builds in a private `mktemp -d` directory, removed on exit,
+  instead of `/tmp/ktpbuild_grenade`, which `compile_damage.sh` shared and wiped.
+
 ## [1.0.12] - 2026-08-15
 
 ### Fixed

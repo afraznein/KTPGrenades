@@ -102,7 +102,7 @@ marksman = 1
 | Cvar | Default | Description |
 |------|---------|-------------|
 | `ktp_grenade_dmg` | 1 | Enable/disable damage reduction |
-| `ktp_grenade_dmg_reduce` | 50 | Reduction percentage (0-100). Cached at `plugin_cfg` — rcon changes take effect next map change, silently. `ktp_grenade_dmg` is live |
+| `ktp_grenade_dmg_reduce` | 50 | Reduction percentage (0-100). Cached at `plugin_cfg` and re-cached by `hook_cvar_change` (1.0.6+), so an rcon change is live. `ktp_grenade_dmg` is live |
 
 ### How It Works
 1. DODX fires `dod_damage_pre` forward before finalizing damage
