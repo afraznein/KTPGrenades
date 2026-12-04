@@ -8,7 +8,7 @@ Grenade-related plugins for Day of Defeat servers running KTPAMXX.
 
 | Plugin | Version | Description |
 |--------|---------|-------------|
-| **KTPGrenadeLoadout** | 1.0.13 | Per-class grenade loadout configuration via INI file |
+| **KTPGrenadeLoadout** | 1.0.14 | Per-class grenade loadout configuration via INI file |
 | **KTPGrenadeDamage** | 1.0.6 | Grenade damage reduction by configurable percentage |
 
 ---
@@ -20,9 +20,9 @@ Grenade-related plugins for Day of Defeat servers running KTPAMXX.
   - `dodx_give_grenade()`
   - `dod_damage_pre` forward (Damage plugin)
   - `dod_client_spawn` forward (Loadout plugin — its entire entry point)
-  - `dod_grenade_entity_tracked` forward (Loadout 1.0.13+, DODX 2.7.33) — counts
-    grenades thrown inside the spawn delay. On a DODX without it the plugin still
-    loads; a throw in that window is simply not subtracted, as before 1.0.13.
+  - `dodx_get_grenade_ammo_index()` (Loadout 1.0.14+, DODX 2.7.32) — the
+    grenade's ammo slot, used to recognise a throw in the DLL's own `AmmoX`.
+    The plugin does not load without it.
 
   **2.7.29 is the Loadout floor since 1.0.12, and it does not fail loudly.**
   Older DODX writes `m_rgAmmoLast` alongside `m_rgAmmo`, which suppresses the
@@ -50,7 +50,7 @@ Customize grenade counts per class via INI configuration file.
 - **Per-class customization** - Different counts for each DoD class
 - **All factions supported** - US, German, and British classes
 - **Classes without grenades** - Give grenades to snipers, MGs, etc.
-- **Spawn-time application** - Grenades set on spawn with a 0.5 s delay. A grenade of the player's own type thrown inside that delay is subtracted, so a class cut from 2 to 1 gets one throw, not two
+- **Spawn-time application** - Grenades set on spawn with a 0.5 s delay. A grenade of the player's own type thrown inside that delay is subtracted, so a class cut from 2 to 1 gets one throw, not two. A throw is the `AmmoX` decrease of the player's grenade slot while he has a grenade drawn; a grenade from a previous life that detonates after the respawn is not counted (1.0.13 counted detonations, which did exactly that)
 - **HUD sync** - Client ammo display updates correctly
 
 ### Installation

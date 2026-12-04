@@ -1,9 +1,9 @@
-/* KTP Grenade Loadout v1.0.13
+/* KTP Grenade Loadout v1.0.14
  * Customizable grenade loadouts per class via INI config
  *
  * AUTHOR: Nein_
- * VERSION: 1.0.13
- * DATE: 2026-12-02
+ * VERSION: 1.0.14
+ * DATE: 2026-12-03
  *
  * ========== FEATURES ==========
  * - Configure grenade counts per class via INI file
@@ -12,7 +12,8 @@
  * - Works in extension mode (no Metamod required)
  *
  * ========== REQUIREMENTS ==========
- * - KTPAMXX 2.7.29+ with DODX module (grenade ammo natives, dodx_give_grenade).
+ * - KTPAMXX 2.7.32+ with DODX module (grenade ammo natives, dodx_give_grenade,
+ *   dodx_get_grenade_ammo_index since 1.0.14).
  *   2.7.29 is a hard floor since 1.0.12: older DODX suppresses the DLL's own
  *   AmmoX, and this plugin no longer sends a replacement. Behaviour against an
  *   older module is UNDEFINED, not merely degraded -- 2.7.27 also addresses
@@ -41,10 +42,21 @@
  *
  * ========== CHANGELOG ==========
  *
+ * v1.0.14 (2026-12-03) - Count throws, not detonations
+ *   * FIXED: 1.0.13 counted dod_grenade_entity_tracked, which fires when a grenade
+ *     DETONATES. A grenade thrown before death that went off just after respawn
+ *     cost the player a grenade that life, and a throw inside the delay was still
+ *     refunded (it detonates after the task). The handler is gone.
+ *   * CHANGED: a throw is now an AmmoX decrease of the player's own grenade slot
+ *     while he holds a grenade and is queued. AmmoX is the DLL's own report of the
+ *     ammo change, sent the frame after the throw, not at detonation. The grenade
+ *     must have been drawn (CurWeapon) since the spawn, so a respawn re-equip
+ *     after dying with a grenade in hand is not read as a throw.
+ *
  * v1.0.13 (2026-12-02) - Spawn-window throws, single config load
- *   * FIXED: a grenade thrown before the delayed loadout task ran was topped back
- *     up, so a class cut from 2 to 1 still got 2 throws. Own-type throws seen by
- *     dod_grenade_entity_tracked while the player is queued are subtracted.
+ *   * ATTEMPTED (did not work, see 1.0.14): subtract own-type grenades seen by
+ *     dod_grenade_entity_tracked while the player is queued. That forward fires
+ *     at detonation, not at the throw.
  *   * FIXED: dodx_give_grenade returning 2 (already holds one, benign) was logged
  *     as a failure.
  *   * CHANGED: the ini is parsed once per map, in plugin_cfg (was also parsed in
@@ -134,7 +146,7 @@
 #include <ktp_version_reporter>
 
 #define PLUGIN_NAME    "KTP Grenade Loadout"
-#define PLUGIN_VERSION "1.0.13"
+#define PLUGIN_VERSION "1.0.14"
 #define PLUGIN_AUTHOR  "Nein_"
 
 // Task IDs
@@ -187,11 +199,17 @@ new g_szConfigPath[256];
 // Cvar for enable/disable
 new g_pcvarEnabled;
 new g_pcvarDebug;
+#if defined KTP_TEST_MODE
+new g_pcvarTestDelay;
+#endif
 
 // Batched spawn processing - queue of players needing grenade setup
 new g_iPendingSpawns[33];  // Player IDs waiting for grenade setup
 new g_iPendingCount = 0;   // Number of players in queue
 new g_iThrownSinceSpawn[33];  // own-type grenades thrown while queued
+#define AMMO_SLOTS 32
+new g_iLastAmmoX[33][AMMO_SLOTS];  // last AmmoX count per slot, -1 = none seen
+new g_iHeldSinceSpawn[33];         // weapon from the latest CurWeapon since spawn, 0 = none
 new bool:g_bTaskScheduled = false;  // Is batch task already scheduled?
 new bool:g_bDebug = false;  // Cached debug flag
 
@@ -204,6 +222,19 @@ public plugin_init() {
 
     // Debug cvar - enables verbose per-spawn logging (WARNING: causes disk I/O)
     g_pcvarDebug = register_cvar("ktp_grenade_loadout_debug", "0");
+
+#if defined KTP_TEST_MODE
+    // Lane B widens the window so a real bot throw fits inside it.
+    g_pcvarTestDelay = register_cvar("ktp_grenade_loadout_test_delay", "0.5");
+#endif
+
+    // AmmoX is sent by the DLL when m_rgAmmo changes, so a throw shows here the
+    // frame after it happens; a detonation never does.
+    register_event("AmmoX", "ev_ammox", "b");
+    register_event("CurWeapon", "ev_curweapon", "be", "1=1");
+
+    for (new id = 0; id <= 32; id++)
+        reset_ammox(id);
 
     // Build config path
     get_configsdir(g_szConfigPath, charsmax(g_szConfigPath));
@@ -223,6 +254,25 @@ public plugin_end() {
     g_iPendingCount = 0;
 }
 
+Float:spawn_delay() {
+#if defined KTP_TEST_MODE
+    new Float:d = get_pcvar_float(g_pcvarTestDelay);
+    if (d < 0.1) d = 0.1;
+    if (d > 10.0) d = 10.0;
+    return d;
+#else
+    return SPAWN_DELAY;
+#endif
+}
+
+bool:is_queued(id) {
+    for (new i = 0; i < g_iPendingCount; i++) {
+        if (g_iPendingSpawns[i] == id)
+            return true;
+    }
+    return false;
+}
+
 // Forward: Player spawn (from DODX)
 // Uses batched processing to avoid 12 separate tasks on round start
 public dod_client_spawn(id) {
@@ -233,6 +283,7 @@ public dod_client_spawn(id) {
         return;
 
     g_iThrownSinceSpawn[id] = 0;
+    g_iHeldSinceSpawn[id] = 0;
 
     // Add to pending queue (avoid duplicates)
     for (new i = 0; i < g_iPendingCount; i++) {
@@ -247,22 +298,48 @@ public dod_client_spawn(id) {
     // Schedule batch task if not already scheduled
     if (!g_bTaskScheduled) {
         g_bTaskScheduled = true;
-        set_task(SPAWN_DELAY, "task_process_spawns", TASK_BATCH_SPAWN);
+        set_task(spawn_delay(), "task_process_spawns", TASK_BATCH_SPAWN);
     }
 }
 
+public client_disconnected(id) {
+    reset_ammox(id);
+}
+
+reset_ammox(id) {
+    for (new s = 0; s < AMMO_SLOTS; s++)
+        g_iLastAmmoX[id][s] = -1;
+    g_iHeldSinceSpawn[id] = 0;
+}
+
+public ev_curweapon(id) {
+    if (id >= 1 && id <= 32)
+        g_iHeldSinceSpawn[id] = read_data(2);
+}
+
 // A throw inside the spawn delay would otherwise be refunded by the absolute ammo set.
-public dod_grenade_entity_tracked(owner, entindex, serial, Float:pos[3], wpnid, Float:gametime) {
-    if (owner < 1 || owner > 32)
+// The grenade must have been drawn since this spawn: a player who died holding one
+// would otherwise have his respawn re-equip read as a throw.
+public ev_ammox(id) {
+    if (id < 1 || id > 32)
         return;
 
-    for (new i = 0; i < g_iPendingCount; i++) {
-        if (g_iPendingSpawns[i] == owner) {
-            if (wpnid == player_grenade_type(owner))
-                g_iThrownSinceSpawn[owner]++;
-            return;
-        }
-    }
+    new slot = read_data(1);
+    if (slot < 0 || slot >= AMMO_SLOTS)
+        return;
+
+    new count = read_data(2);
+    new prev = g_iLastAmmoX[id][slot];
+    g_iLastAmmoX[id][slot] = count;
+
+    if (prev < 0 || count >= prev || !is_queued(id))
+        return;
+    if (slot != dodx_get_grenade_ammo_index(player_grenade_type(id)))
+        return;
+
+    new held = g_iHeldSinceSpawn[id];
+    if (held == DODW_HANDGRENADE || held == DODW_STICKGRENADE || held == DODW_MILLS_BOMB)
+        g_iThrownSinceSpawn[id] += prev - count;
 }
 
 // Batched spawn processing - handles all queued players in one task
@@ -342,8 +419,8 @@ set_player_grenades(id) {
 
     // Debug logging (expensive - only when explicitly enabled)
     if (g_bDebug) {
-        log_amx("[KTPGrenadeLoadout] Player %d: class=%d config=%d thrown=%d before=%d",
-            id, class, configured, g_iThrownSinceSpawn[id], currentCount);
+        log_amx("[KTPGrenadeLoadout] Player %d: class=%d config=%d thrown=%d before=%d set=%d",
+            id, class, configured, g_iThrownSinceSpawn[id], currentCount, grenadeCount);
     }
 
     return true;
