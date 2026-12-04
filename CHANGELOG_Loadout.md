@@ -6,7 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.0.14] - 2026-12-03
+
+### Fixed
+- **1.0.13 counted detonations, not throws.** `dod_grenade_entity_tracked` fires
+  from the grenade's Detonate TraceLine. So a grenade thrown (or dropped live) before
+  death that went off within 0.5 s of the owner's respawn cost him a grenade that
+  life, and a grenade thrown inside the delay was still refunded, because it goes off
+  after the task has run. The handler is removed.
+
+### Changed
+- **A throw is now read from the DLL's own `AmmoX`.** While a player is queued, a
+  decrease of his own grenade slot counts as a throw if a grenade has been drawn
+  (`CurWeapon`) since that spawn. The drawn-since-spawn condition keeps a respawn
+  re-equip out of the count for a player who died holding a grenade.
+- Needs `dodx_get_grenade_ammo_index` (DODX 2.7.32).
+- The debug line (`ktp_grenade_loadout_debug 1`) also prints the count written.
+
+### Test
+- A `KTP_TEST_MODE` build adds `ktp_grenade_loadout_test_delay`, which replaces the
+  0.5 s delay so Lane B can fit a real bot throw inside the window. A production
+  build compiles it out.
+
 ## [1.0.13] - 2026-12-02
+
+⚠️ The first Fixed entry below did not work; see 1.0.14.
 
 ### Fixed
 - **A grenade thrown inside the 0.5 s spawn delay was refunded.** The delayed task
