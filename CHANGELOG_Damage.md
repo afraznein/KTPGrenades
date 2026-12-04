@@ -12,6 +12,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 Doc-only pass; no plugin logic changed.
 
+- **The reduction never prevents a kill, and the docs said it did.** DODX fires
+  `dod_damage_pre` from its Health message handler, after the game has applied
+  the damage, and heals the victim back by the difference only if he is still
+  alive. So at 50% a 100-damage hit on a 100-health player still kills, while a
+  99-damage hit leaves him at 51. The README, `CLAUDE.md` and the source comment
+  said the forward fired "before finalizing damage". Corrected; behaviour
+  unchanged by ruling (softens survivable hits, never prevents a kill).
+- **A player's own grenade is reduced like an enemy's.** DODX sets the
+  team-attack flag only when attacker and victim differ, so self-damage is not
+  friendly fire. The README mentioned only friendly fire, which stays at full.
+  Documented; behaviour unchanged by ruling.
+- **The reduction is off while DODX stats are paused.** The forward is not
+  fired at all then (round freezes, waiting for a half to go live, after
+  `.testmatch` ends). Documented; the fix belongs in DODX.
 - **`ktp_grenade_dmg_reduce` was documented as if it were live.** It is read once
   into `g_fCachedReduction` at `plugin_cfg` and the damage path only ever reads
   the cache, so an rcon change mid-match does nothing until the next map — with

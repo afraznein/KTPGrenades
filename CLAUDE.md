@@ -106,10 +106,12 @@ marksman = 1
 | `ktp_grenade_dmg_reduce` | 50 | Reduction percentage (0-100). Cached at `plugin_cfg` and re-cached by `hook_cvar_change` (1.0.6+), so an rcon change is live. `ktp_grenade_dmg` is live |
 
 ### How It Works
-1. DODX fires `dod_damage_pre` forward before finalizing damage
+1. The game applies the full damage first; DODX fires `dod_damage_pre` afterwards, from the Health message handler (KTPAMXX `modules/dod/dodx/usermsg.cpp`, `Client_Health_End`)
 2. Plugin checks if weapon ID is a grenade type
 3. Returns modified damage value (original * (100 - reduction) / 100)
-4. DODX heals player by the difference, effectively reducing damage
+4. DODX heals the victim back by the difference, only if he is still alive
+
+So the reduction softens survivable hits and **never prevents a kill**: at 50%, a 100-damage hit on a 100-health player still kills, a 99-damage hit leaves 51. A player's own grenade is reduced (DODX sets `TA` only when attacker != victim); only friendly fire stays at full. The forward does not fire at all while DODX stats are paused (`isModuleActive()` gate at the top of `Client_Health_End`), so grenades do full damage then.
 
 ### Grenade Weapon IDs
 | Constant | Value | Description |

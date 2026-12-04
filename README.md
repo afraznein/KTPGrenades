@@ -115,7 +115,7 @@ Reduces grenade damage by a configurable percentage.
 
 ### Features
 
-- **Configurable reduction** - Set damage reduction percentage (0-100%)
+- **Configurable reduction** - Set damage reduction percentage (0-100%). It softens survivable hits; it never prevents a kill (see How It Works)
 - **All grenade types** - Hand grenades, stick grenades, Mills bombs
 - **Non-intrusive** - Uses DODX damage forward, no entity modification
 
@@ -133,11 +133,19 @@ Reduces grenade damage by a configurable percentage.
 
 ### How It Works
 
-1. DODX fires `dod_damage_pre` forward before finalizing damage
+1. The game applies the full grenade damage first. DODX fires `dod_damage_pre` afterwards, from its Health message handler
 2. Plugin checks if weapon is a grenade type
 3. Returns modified damage: `original * (100 - reduction) / 100`
-4. DODX heals player by the difference, effectively reducing damage taken
-5. At 100% reduction, damage is reduced to 0 (friendly fire is not reduced)
+4. DODX heals the victim back by the difference, but only if the victim is still alive
+
+**The reduction is a heal-back, so it softens survivable hits and never prevents a kill.** At 50%, a victim on 100 health hit for 100 dies, exactly as without the plugin; hit for 99 he drops to 1 and is healed to 51. At 100% reduction a grenade still kills anyone it would have killed, and every hit it does not kill is healed back in full. Stats book the hit at the reduced value even when the full value killed.
+
+**Whose damage is reduced:**
+- An enemy's grenade: reduced.
+- The player's **own** grenade: reduced, like an enemy's. DODX sets the team-attack flag only when attacker and victim are different players, so self-damage does not count as friendly fire.
+- A teammate's grenade (friendly fire): not reduced, full damage.
+
+**When it does not apply:** DODX skips the forward entirely while its stats are paused (`dodx_set_stats_paused` or `dodstats_pause`). KTPMatchHandler pauses stats while waiting for a half to go live, during round freezes, and after `.testmatch` ends until the next match start or map load, so grenades do full damage in those windows even with `ktp_grenade_dmg 1`. A grenade whose thrower has left the server is not attributed to a grenade and also does full damage.
 
 **Platform contract:** `dod_damage_pre` is an ET_CONTINUE forward — DODX applies the *highest* return value across plugins. If a second damage-modifier plugin ever ships, the least reduction silently wins. The single-modifier assumption is load-bearing.
 
