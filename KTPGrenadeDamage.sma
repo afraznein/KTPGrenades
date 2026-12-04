@@ -66,8 +66,8 @@ stock cache_reduction()
 }
 
 /**
- * Pre-damage forward - called before damage is finalized.
- * Return the modified damage value.
+ * Fired after the game has applied the damage; DODX heals a living victim back
+ * by (damage - return value), so a hit that kills stays a kill.
  */
 public dod_damage_pre(attacker, victim, damage, wpnindex, hitplace, TA)
 {
