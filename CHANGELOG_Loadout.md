@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.0.15] - 2026-12-05
+
+### Fixed
+- **The 0.5 s spawn delay was a maximum, not a delay.** One task is armed by the
+  first spawn of a batch and every later spawn joins its queue, so a player who
+  spawned 0.49 s after the first had his loadout written 0.01 s after his own spawn.
+  If the delay is what makes the loadout stick, he kept the game default. Each
+  queued player now carries his spawn time and is processed only once his own delay
+  has passed; the task re-arms for whoever is still waiting. `set_task` floors an
+  interval at 0.1 s, so a late spawn can wait up to 0.1 s past its delay, never less.
+- A throw is counted for the whole of each player's own delay, since that is how
+  long he stays queued.
+
 ## [1.0.14] - 2026-12-03
 
 ### Fixed

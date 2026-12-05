@@ -1,9 +1,9 @@
-/* KTP Grenade Loadout v1.0.14
+/* KTP Grenade Loadout v1.0.15
  * Customizable grenade loadouts per class via INI config
  *
  * AUTHOR: Nein_
- * VERSION: 1.0.14
- * DATE: 2026-12-03
+ * VERSION: 1.0.15
+ * DATE: 2026-12-05
  *
  * ========== FEATURES ==========
  * - Configure grenade counts per class via INI file
@@ -41,6 +41,12 @@
  *   ...
  *
  * ========== CHANGELOG ==========
+ *
+ * v1.0.15 (2026-12-05) - Each spawn waits its own delay
+ *   * FIXED: one task served every spawn queued behind the first, so a player who
+ *     spawned 0.49 s after it had his loadout written 0.01 s after his spawn. Each
+ *     queued player now carries his spawn time and is processed only once his own
+ *     delay has passed; the task re-arms for whoever is still waiting.
  *
  * v1.0.14 (2026-12-03) - Count throws, not detonations
  *   * FIXED: 1.0.13 counted dod_grenade_entity_tracked, which fires when a grenade
@@ -146,7 +152,7 @@
 #include <ktp_version_reporter>
 
 #define PLUGIN_NAME    "KTP Grenade Loadout"
-#define PLUGIN_VERSION "1.0.14"
+#define PLUGIN_VERSION "1.0.15"
 #define PLUGIN_AUTHOR  "Nein_"
 
 // Task IDs
@@ -210,6 +216,7 @@ new g_iThrownSinceSpawn[33];  // own-type grenades thrown while queued
 #define AMMO_SLOTS 32
 new g_iLastAmmoX[33][AMMO_SLOTS];  // last AmmoX count per slot, -1 = none seen
 new g_iHeldSinceSpawn[33];         // weapon from the latest CurWeapon since spawn, 0 = none
+new Float:g_fSpawnTime[33];        // gametime of the spawn that queued the player
 new bool:g_bTaskScheduled = false;  // Is batch task already scheduled?
 new bool:g_bDebug = false;  // Cached debug flag
 
@@ -284,6 +291,7 @@ public dod_client_spawn(id) {
 
     g_iThrownSinceSpawn[id] = 0;
     g_iHeldSinceSpawn[id] = 0;
+    g_fSpawnTime[id] = get_gametime();
 
     // Add to pending queue (avoid duplicates)
     for (new i = 0; i < g_iPendingCount; i++) {
@@ -347,18 +355,34 @@ public task_process_spawns(taskid) {
     g_bTaskScheduled = false;
     g_bDebug = bool:get_pcvar_num(g_pcvarDebug);
 
-    new processed = 0;
+    new Float:now = get_gametime();
+    new Float:delay = spawn_delay();
+    new Float:nextDue = 0.0;
+    new processed = 0, waiting = 0;
 
-    // Process all queued players
+    // The task is armed by the first spawn of a batch, so a later spawn can come up
+    // before its own delay has run; keep it queued until it has.
     for (new i = 0; i < g_iPendingCount; i++) {
         new id = g_iPendingSpawns[i];
+        new Float:due = g_fSpawnTime[id] + delay;
+        if (due - now > 0.001) {
+            g_iPendingSpawns[waiting++] = id;
+            if (nextDue == 0.0 || due < nextDue)
+                nextDue = due;
+            continue;
+        }
         if (set_player_grenades(id)) {
             processed++;
         }
     }
 
-    // Clear the queue
-    g_iPendingCount = 0;
+    g_iPendingCount = waiting;
+
+    // set_task floors the interval at 0.1 s, so a late spawn can wait up to that much longer.
+    if (waiting > 0) {
+        g_bTaskScheduled = true;
+        set_task(nextDue - now, "task_process_spawns", TASK_BATCH_SPAWN);
+    }
 
     // Only log summary if debug enabled or something was processed
     if (g_bDebug && processed > 0) {
