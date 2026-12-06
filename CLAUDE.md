@@ -49,6 +49,7 @@ KTPGrenades/
   tests/
     config_parse/            # pytest schema guard for grenade_loadout.ini
     compile_script/          # pytest guard for the compile scripts' temp build dir
+    changelog/               # pytest guard: every changelog heading dated, newest first
   .github/workflows/         # Tier 1 smoke + config-parse CI
   CHANGELOG_Loadout.md       # Loadout version history
   CHANGELOG_Damage.md        # Damage version history

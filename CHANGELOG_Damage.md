@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased]
+## [1.0.6 docs note] - 2026-12-03
 
 ### Documentation
 
@@ -26,7 +26,24 @@ Doc-only pass; no plugin logic changed.
 - **The reduction is off while DODX stats are paused.** The forward is not
   fired at all then (round freezes, waiting for a half to go live, after
   `.testmatch` ends). Documented; the fix belongs in DODX.
-- **`ktp_grenade_dmg_reduce` was documented as if it were live.** It is read once
+
+## [1.0.6] - 2026-12-02
+
+### Changed
+- **`ktp_grenade_dmg_reduce` is live.** A `hook_cvar_change` callback re-runs
+  `cache_reduction()`, so an rcon change applies at once. The damage path still
+  reads only the cached value. Before, a change waited silently for the next map.
+
+### Build
+- `compile_damage.sh` builds in a private `mktemp -d` directory, removed on exit,
+  instead of `/tmp/ktpbuild_grenade`, which `compile_loadout.sh` shared and wiped.
+
+## [1.0.5 docs note] - 2026-07-27
+
+Doc-only pass; no plugin logic changed.
+
+- **`ktp_grenade_dmg_reduce` was documented as if it were live.** (Superseded by
+  1.0.6, which made it live.) It is read once
   into `g_fCachedReduction` at `plugin_cfg` and the damage path only ever reads
   the cache, so an rcon change mid-match does nothing until the next map — with
   no error and no feedback. Worse, `ktp_grenade_dmg` in the same table *is* live,
@@ -39,17 +56,6 @@ Doc-only pass; no plugin logic changed.
   KTP plugin that ships a licence is GPL-3, and these plugins build against
   GPL-3 KTPAMXX headers, which GPL-2-only terms sit awkwardly against. `LICENSE`
   (GPL-3.0) added and the README now links it.
-
-## [1.0.6] - 2026-12-02
-
-### Changed
-- **`ktp_grenade_dmg_reduce` is live.** A `hook_cvar_change` callback re-runs
-  `cache_reduction()`, so an rcon change applies at once. The damage path still
-  reads only the cached value. Before, a change waited silently for the next map.
-
-### Build
-- `compile_damage.sh` builds in a private `mktemp -d` directory, removed on exit,
-  instead of `/tmp/ktpbuild_grenade`, which `compile_loadout.sh` shared and wiped.
 
 ## [1.0.5 docs note] - 2026-07-08
 
