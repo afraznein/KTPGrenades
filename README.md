@@ -8,7 +8,7 @@ Grenade-related plugins for Day of Defeat servers running KTPAMXX.
 
 | Plugin | Version | Description |
 |--------|---------|-------------|
-| **KTPGrenadeLoadout** | 1.0.14 | Per-class grenade loadout configuration via INI file |
+| **KTPGrenadeLoadout** | 1.0.15 | Per-class grenade loadout configuration via INI file |
 | **KTPGrenadeDamage** | 1.0.6 | Grenade damage reduction by configurable percentage |
 
 ---
@@ -50,7 +50,7 @@ Customize grenade counts per class via INI configuration file.
 - **Per-class customization** - Different counts for each DoD class
 - **All factions supported** - US, German, and British classes
 - **Classes without grenades** - Give grenades to snipers, MGs, etc.
-- **Spawn-time application** - Grenades set on spawn with a 0.5 s delay. A grenade of the player's own type thrown inside that delay is subtracted, so a class cut from 2 to 1 gets one throw, not two. A throw is the `AmmoX` decrease of the player's grenade slot while he has a grenade drawn; a grenade from a previous life that detonates after the respawn is not counted (1.0.13 counted detonations, which did exactly that)
+- **Spawn-time application** - Grenades set 0.5 s after each player's own spawn (1.0.15; before, every spawn queued behind the first was processed when the first one's delay ran out). A grenade of the player's own type thrown inside that delay is subtracted, so a class cut from 2 to 1 gets one throw, not two. A throw is the `AmmoX` decrease of the player's grenade slot while he has a grenade drawn; a grenade from a previous life that detonates after the respawn is not counted (1.0.13 counted detonations, which did exactly that)
 - **HUD sync** - Client ammo display updates correctly
 
 ### Installation
