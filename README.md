@@ -145,7 +145,9 @@ Reduces grenade damage by a configurable percentage.
 - The player's **own** grenade: reduced, like an enemy's. DODX sets the team-attack flag only when attacker and victim are different players, so self-damage does not count as friendly fire.
 - A teammate's grenade (friendly fire): not reduced, full damage.
 
-**When it does not apply:** DODX skips the forward entirely while its stats are paused (`dodx_set_stats_paused` or `dodstats_pause`). KTPMatchHandler pauses stats while waiting for a half to go live, during round freezes, and after `.testmatch` ends until the next match start or map load, so grenades do full damage in those windows even with `ktp_grenade_dmg 1`. A grenade whose thrower has left the server is not attributed to a grenade and also does full damage.
+**Stats pauses do not switch it off.** DODX 2.7.33 builds that include KTPAMXX commit `64672cceb` fire `dod_damage_pre` while stats are paused too. On an older DODX the forward is skipped then, so grenades do full damage while KTPMatchHandler waits for a half to go live, during round freezes, and after `.testmatch` ends.
+
+**When it does not apply:** a grenade whose thrower has left the server is not attributed to a grenade and does full damage.
 
 **Platform contract:** `dod_damage_pre` is an ET_CONTINUE forward — DODX applies the *highest* return value across plugins. If a second damage-modifier plugin ever ships, the least reduction silently wins. The single-modifier assumption is load-bearing.
 

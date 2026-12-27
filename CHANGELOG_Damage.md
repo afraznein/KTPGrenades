@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.0.6 docs note 2] - 2026-12-27
+
+### Documentation
+
+Doc-only pass; no plugin logic changed.
+
+- **A stats pause no longer switches the reduction off.** KTPAMXX `64672cceb`
+  (2026-12-05, DODX 2.7.33) fires `dod_damage_pre` while stats are paused and
+  holds back only the stats writes. The README and `CLAUDE.md` still described the
+  older DODX, where grenades did full damage during a pause. This replaces the
+  last item of the note below.
+
 ## [1.0.6 docs note] - 2026-12-03
 
 ### Documentation

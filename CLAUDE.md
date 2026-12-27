@@ -112,7 +112,7 @@ marksman = 1
 3. Returns modified damage value (original * (100 - reduction) / 100)
 4. DODX heals the victim back by the difference, only if he is still alive
 
-So the reduction softens survivable hits and **never prevents a kill**: at 50%, a 100-damage hit on a 100-health player still kills, a 99-damage hit leaves 51. A player's own grenade is reduced (DODX sets `TA` only when attacker != victim); only friendly fire stays at full. The forward does not fire at all while DODX stats are paused (`isModuleActive()` gate at the top of `Client_Health_End`), so grenades do full damage then.
+So the reduction softens survivable hits and **never prevents a kill**: at 50%, a 100-damage hit on a 100-health player still kills, a 99-damage hit leaves 51. A player's own grenade is reduced (DODX sets `TA` only when attacker != victim); only friendly fire stays at full. A stats pause does not switch the reduction off: since KTPAMXX `64672cceb` (DODX 2.7.33) `Client_Health_End` fires the forward while stats are paused and holds back only the stats writes. On an older DODX the forward is skipped during a pause and grenades do full damage then.
 
 ### Grenade Weapon IDs
 | Constant | Value | Description |
